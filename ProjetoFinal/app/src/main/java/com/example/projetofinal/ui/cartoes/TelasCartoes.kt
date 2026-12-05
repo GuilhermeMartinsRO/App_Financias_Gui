@@ -1,4 +1,4 @@
-package com.example.projetofinal
+package com.example.projetofinal.ui.cartoes
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -11,10 +11,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -26,17 +31,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.projetofinal.ui.theme.ProjetoFinalTheme
 import androidx.compose.ui.graphics.Path
-
-
-val Fundo = Color(0xFFF8FAF8)
-val VerdePrincipal = Color(0xFF007254)
-val TextoPrincipal = Color(0xFF102720)
-private val TextoSecundario = Color(0xFF52635D)
+import com.example.projetofinal.data.local.Cartao
+import com.example.projetofinal.data.local.MAXIMO_CARTOES
+import com.example.projetofinal.util.formatarReais
 private val CoresCartoes = listOf(
     Color(0xFF005B43), // Verde escuro
     Color(0xFF294B60), // Azul petróleo
@@ -52,8 +52,26 @@ fun TelaMeusCartoes(
     onTentarNovamente: () -> Unit,
     onRemover: (Cartao) -> Unit,
     onEditar: (Cartao) -> Unit,
+    onAbrir: (Cartao) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var excluirId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val candidato = estado.cartoes.firstOrNull { it.id == excluirId }
+    if (candidato != null) {
+        AlertDialog(
+            onDismissRequest = { excluirId = null },
+            title = { Text("Excluir cartão?") },
+            text = { Text("Os gastos de ${candidato.nome} também serão excluídos.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    excluirId = null
+                    onRemover(candidato)
+                }) { Text("Excluir") }
+            },
+            dismissButton = { TextButton(onClick = { excluirId = null }) { Text("Cancelar") } }
+        )
+    }
+
     Column(
         modifier
             .fillMaxSize()
@@ -64,7 +82,7 @@ fun TelaMeusCartoes(
             text = "Meus cartões",
             fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
-            color = TextoPrincipal,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(top = 24.dp, bottom = 24.dp)
         )
 
@@ -77,7 +95,7 @@ fun TelaMeusCartoes(
                 estado.carregando -> {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center),
-                        color = VerdePrincipal
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -100,7 +118,7 @@ fun TelaMeusCartoes(
                 estado.cartoes.isEmpty() -> {
                     Text(
                         text = "Você ainda não cadastrou cartões.",
-                        color = TextoSecundario,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
@@ -119,7 +137,8 @@ fun TelaMeusCartoes(
                                 removendo = estado.removendoId == cartao.id,
                                 podeRemover = estado.removendoId == null &&
                                         !estado.salvando,
-                                onRemover = { onRemover(cartao) },
+                                onRemover = { excluirId = cartao.id },
+                                onAbrir = { onAbrir(cartao) },
                                 onEditar = { onEditar(cartao) }
                             )
                         }
@@ -140,7 +159,7 @@ fun TelaMeusCartoes(
             Text(
                 text = "Limite de 5 cartões atingido.",
                 fontSize = 13.sp,
-                color = TextoSecundario,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -168,6 +187,7 @@ private fun CardCartao(
     removendo: Boolean,
     podeRemover: Boolean,
     onRemover: () -> Unit,
+    onAbrir: () -> Unit,
     onEditar: () -> Unit
 ) {
     Card(
@@ -230,9 +250,8 @@ private fun CardCartao(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 TextButton(
-                    onClick = {
-                        // Futuramente, abrir a tela de gastos e relatório.
-                    },
+                    onClick = onAbrir,
+                    enabled = podeRemover,
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = Color.White
                     ),
@@ -336,13 +355,17 @@ fun TelaCadastrarCartao(
         )
         {
             IconButton(onClick = onVoltar, enabled = !estado.salvando) {
-                IconeSeta(voltar = true, cor = TextoPrincipal, descricao = "Voltar")
+                IconeSeta(
+                    voltar = true,
+                    cor = MaterialTheme.colorScheme.onBackground,
+                    descricao = "Voltar"
+                )
             }
             Text(
                 text = if (editando) "Editar cartão" else "Cadastrar cartão",
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextoPrincipal,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -450,18 +473,18 @@ private fun CampoCadastro(
             { Text(erro ?: ajuda.orEmpty()) }
         } else null,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = VerdePrincipal,
-            unfocusedBorderColor = Color(0xFF9CAEA7),
-            focusedLabelColor = VerdePrincipal,
-            unfocusedLabelColor = TextoPrincipal,
-            focusedTextColor = TextoPrincipal,
-            unfocusedTextColor = TextoPrincipal,
-            focusedContainerColor = Fundo,
-            unfocusedContainerColor = Fundo,
-            focusedPlaceholderColor = TextoSecundario,
-            unfocusedPlaceholderColor = TextoSecundario,
-            focusedPrefixColor = TextoPrincipal,
-            unfocusedPrefixColor = TextoPrincipal,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onBackground,
+            focusedTextColor = MaterialTheme.colorScheme.onBackground,
+            unfocusedTextColor = MaterialTheme.colorScheme.onBackground,
+            focusedContainerColor = MaterialTheme.colorScheme.background,
+            unfocusedContainerColor = MaterialTheme.colorScheme.background,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPrefixColor = MaterialTheme.colorScheme.onBackground,
+            unfocusedPrefixColor = MaterialTheme.colorScheme.onBackground,
         )
     )
 }
@@ -478,7 +501,7 @@ private fun BotaoPrincipal(
         enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = VerdePrincipal,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary,
             contentColor = Color.White), content = content
     )
 }
@@ -493,7 +516,7 @@ private fun IconeCartao(
         drawRoundRect(
             Color.White,
             topLeft = Offset(espessura / 2, espessura / 2),
-            size = androidx.compose.ui.geometry.Size(size.width - espessura,
+            size = Size(size.width - espessura,
                 size.height - espessura),
             cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(espessura)
         )
