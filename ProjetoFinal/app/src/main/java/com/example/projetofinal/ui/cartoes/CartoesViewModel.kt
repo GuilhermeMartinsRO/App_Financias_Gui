@@ -1,8 +1,13 @@
-package com.example.projetofinal
+package com.example.projetofinal.ui.cartoes
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.projetofinal.data.local.Cartao
+import com.example.projetofinal.data.local.MAXIMO_CARTOES
+import com.example.projetofinal.util.converterParaCentavos
+import com.example.projetofinal.data.local.CartoesDatabase
+import com.example.projetofinal.data.repository.CartoesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
